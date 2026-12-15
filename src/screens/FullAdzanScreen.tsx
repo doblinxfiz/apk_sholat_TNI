@@ -1,5 +1,5 @@
 import React from 'react';
-import { Square, Minimize2 } from 'lucide-react';
+import { Square, Minimize2, Timer } from 'lucide-react';
 import { AdzanPlaybackState, formatMMSS } from '../lib/adzanAudio';
 import { CityLocation, formatHijriID } from '../lib/prayer';
 import { getTimezoneLabel } from '../lib/location';
@@ -8,6 +8,7 @@ interface FullAdzanScreenProps {
   playback: AdzanPlaybackState;
   city: CityLocation;
   onStop: () => void;
+  onSnooze5Min: () => void;
   onMinimize: () => void;
   onOpenDoaAdzan: () => void;
 }
@@ -18,6 +19,7 @@ export const FullAdzanScreen: React.FC<FullAdzanScreenProps> = ({
   playback,
   city,
   onStop,
+  onSnooze5Min,
   onMinimize,
   onOpenDoaAdzan,
 }) => {
@@ -117,15 +119,24 @@ export const FullAdzanScreen: React.FC<FullAdzanScreenProps> = ({
           </p>
         </button>
 
-        {/* Controls: Prominent STOP button + Background Play button */}
+        {/* Controls: Prominent STOP + SNOOZE 5 MIN buttons + Background Play */}
         <div className="flex flex-col gap-2.5">
-          <button
-            onClick={onStop}
-            className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[16px] bg-[#9E2A2B] text-[15px] font-extrabold text-white shadow-[0_8px_18px_rgba(158,42,43,0.35)] active:scale-[0.98] dark:bg-[#B53334]"
-          >
-            <Square className="h-4 w-4 fill-current" />
-            <span>Hentikan Suara Adzan</span>
-          </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={onStop}
+              className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[16px] bg-[#9E2A2B] text-[14px] font-extrabold text-white shadow-[0_8px_18px_rgba(158,42,43,0.35)] active:scale-[0.98] dark:bg-[#B53334]"
+            >
+              <Square className="h-4 w-4 fill-current" />
+              <span>Hentikan</span>
+            </button>
+            <button
+              onClick={onSnooze5Min}
+              className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[16px] border border-[#D9A74A] bg-[#F2C97D] text-[14px] font-extrabold text-[#111612] shadow-md active:scale-[0.98]"
+            >
+              <Timer className="h-4 w-4" />
+              <span>Jeda 5 Menit</span>
+            </button>
+          </div>
           <button
             onClick={onMinimize}
             className="flex h-[44px] w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--sage-soft)] text-[13px] font-semibold text-[var(--olive-primary)] active:scale-[0.98]"

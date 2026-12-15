@@ -11,6 +11,7 @@ import { detectRealtimeGPSLocation } from './lib/location';
 import {
   AdzanPlaybackState,
   MuadzinId,
+  PrayerNotifSetting,
   adzanController,
   formatMMSS,
 } from './lib/adzanAudio';
@@ -77,15 +78,44 @@ export default function App() {
   const [remindBefore10m, setRemindBefore10m] = useState(true);
   const [fullAdzanMode, setFullAdzanMode] = useState(true);
 
-  const [adzanEnabled, setAdzanEnabled] = useState<Record<PrayerKey, boolean>>({
-    imsak: false,
-    subuh: true,
-    terbit: false,
-    dzuhur: true,
-    ashar: true,
-    maghrib: true,
-    isya: true,
+  const [prayerSettings, setPrayerSettings] = useState<
+    Record<PrayerKey, PrayerNotifSetting>
+  >(() => {
+    const saved = localStorage.getItem('prasetia_prayer_settings');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        // fallback to defaults
+      }
+    }
+    return {
+      imsak: { mode: 'off', muadzinId: 'makkah', remindBeforeMin: 0 },
+      subuh: { mode: 'adzan_full', muadzinId: 'subuh_makkah', remindBeforeMin: 10 },
+      terbit: { mode: 'off', muadzinId: 'makkah', remindBeforeMin: 0 },
+      dzuhur: { mode: 'adzan_full', muadzinId: 'makkah', remindBeforeMin: 10 },
+      ashar: { mode: 'adzan_full', muadzinId: 'makkah', remindBeforeMin: 10 },
+      maghrib: { mode: 'adzan_full', muadzinId: 'makkah', remindBeforeMin: 10 },
+      isya: { mode: 'adzan_full', muadzinId: 'makkah', remindBeforeMin: 10 },
+    };
   });
+
+  useEffect(() => {
+    localStorage.setItem(
+      'prasetia_prayer_settings',
+      JSON.stringify(prayerSettings)
+    );
+  }, [prayerSettings]);
+
+  const handleUpdatePrayerSetting = (
+    key: PrayerKey,
+    patch: Partial<PrayerNotifSetting>
+  ) => {
+    setPrayerSettings((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], ...patch },
+    }));
+  };
 
   const [completedPrayers, setCompletedPrayers] = useState<Record<string, boolean>>({});
   const [dzikirDone, setDzikirDone] = useState(false);
@@ -96,6 +126,7 @@ export default function App() {
     adzanController.getState()
   );
   const [showFullAdzanOverlay, setShowFullAdzanOverlay] = useState(false);
+  const [snoozeNotice, setSnoozeNotice] = useState<string | null>(null);
   const lastTriggeredPrayerRef = useRef<string>('');
 
   // Apply Dark Mode class on <html>
@@ -154,40 +185,48 @@ export default function App() {
     [city, selectedDate, calcMethod, offsetMinutes, now]
   );
 
-  // Sync Native Android Exact Alarms whenever schedule/settings change
+  // Sync Native Android Exact Alarms whenever schedule or per-prayer settings change
   useEffect(() => {
-    const upcoming = todaySchedule.items
-      .filter((i) => i.isWajib && adzanEnabled[i.key] && i.time.getTime() > Date.now())
-      .map((i) => ({
+    const allAlarms = todaySchedule.items.map((i) => {
+      const cfg = prayerSettings[i.key];
+      return {
         key: i.key,
         prayerName: i.label,
         triggerAtMs: i.time.getTime(),
-        muadzinId: i.key === 'subuh' ? ('subuh_makkah' as MuadzinId) : muadzinId,
+        mode: cfg?.mode ?? (i.isWajib ? 'adzan_full' : 'off'),
+        muadzinId:
+          cfg?.muadzinId ??
+          (i.key === 'subuh' ? ('subuh_makkah' as MuadzinId) : muadzinId),
         prayerTime: i.timeStr,
-        remindBefore10m,
-      }));
-    adzanController.syncNativeAlarms(upcoming);
-  }, [todaySchedule.items.length, city, muadzinId, adzanEnabled, remindBefore10m, calcMethod, offsetMinutes]);
+        remindBefore10m: (cfg?.remindBeforeMin ?? 0) > 0 || remindBefore10m,
+      };
+    });
+    adzanController.syncNativeAlarms(allAlarms);
+  }, [todaySchedule.items.length, city, muadzinId, prayerSettings, remindBefore10m, calcMethod, offsetMinutes]);
 
-  // Trigger Full Adzan when foreground clock hits exact prayer minute
+  // Trigger Full Adzan when foreground clock hits exact prayer minute (respects per-prayer setting!)
   useEffect(() => {
     for (const item of todaySchedule.items) {
-      if (!item.isWajib || !adzanEnabled[item.key]) continue;
+      const cfg = prayerSettings[item.key];
+      if (!cfg || cfg.mode !== 'adzan_full') continue;
       const diff = Math.abs(now.getTime() - item.time.getTime());
       const triggerKey = `${now.toDateString()}-${item.key}`;
       if (diff < 1500 && lastTriggeredPrayerRef.current !== triggerKey) {
         lastTriggeredPrayerRef.current = triggerKey;
-        const chosenMuadzin: MuadzinId =
-          item.key === 'subuh' ? 'subuh_makkah' : muadzinId;
-        adzanController.startFullAdzan(item.label, item.timeStr, chosenMuadzin);
+        adzanController.startFullAdzan(item.label, item.timeStr, cfg.muadzinId);
         setShowFullAdzanOverlay(true);
       }
     }
-  }, [now, todaySchedule, adzanEnabled, muadzinId]);
+  }, [now, todaySchedule, prayerSettings]);
 
-  const startFullAdzanUI = (prayerName: string, prayerTime: string) => {
+  const startFullAdzanUI = (
+    prayerName: string,
+    prayerTime: string,
+    customMuadzin?: MuadzinId
+  ) => {
     const chosen: MuadzinId =
-      prayerName.toLowerCase() === 'subuh' ? 'subuh_makkah' : muadzinId;
+      customMuadzin ||
+      (prayerName.toLowerCase() === 'subuh' ? 'subuh_makkah' : muadzinId);
     adzanController.startFullAdzan(prayerName, prayerTime, chosen);
     setShowFullAdzanOverlay(true);
   };
@@ -201,6 +240,24 @@ export default function App() {
         aria-hidden="true"
         className="pointer-events-none fixed left-1/2 top-1/2 z-0 w-[275px] -translate-x-1/2 -translate-y-1/2 opacity-[0.13] select-none dark:opacity-[0.11]"
       />
+
+      {/* Snooze 5-Minute Active Notice */}
+      {snoozeNotice && !playback.isPlaying && (
+        <div className="sticky top-2 z-40 mx-4 mb-1 flex items-center justify-between rounded-[14px] border border-[#D9A74A]/60 bg-[#2A392B] px-3.5 py-2.5 text-white shadow-md">
+          <span className="text-[12px] font-semibold text-[#FFE099]">
+            ⏳ {snoozeNotice}
+          </span>
+          <button
+            onClick={() => {
+              adzanController.cancelSnooze();
+              setSnoozeNotice(null);
+            }}
+            className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* Minimized Floating Full-Adzan Bar (when playing in background) */}
       {playback.isPlaying && !showFullAdzanOverlay && (
@@ -267,16 +324,16 @@ export default function App() {
             }
             schedule={selectedSchedule}
             muadzinId={muadzinId}
-            adzanEnabled={adzanEnabled}
-            onToggleAdzan={(key) =>
-              setAdzanEnabled((prev) => ({ ...prev, [key]: !prev[key] }))
-            }
+            prayerSettings={prayerSettings}
+            onUpdatePrayerSetting={handleUpdatePrayerSetting}
             completedPrayers={completedPrayers}
             onToggleCompleted={(key) =>
               setCompletedPrayers((prev) => ({ ...prev, [key]: !prev[key] }))
             }
             onOpenSettings={() => setTab('settings')}
-            onPlayFullAdzan={(name, time) => startFullAdzanUI(name, time)}
+            onPlayFullAdzan={(name, time, custom) =>
+              startFullAdzanUI(name, time, custom)
+            }
           />
         )}
 
@@ -375,7 +432,16 @@ export default function App() {
         <FullAdzanScreen
           playback={playback}
           city={city}
-          onStop={() => adzanController.stopAdzan()}
+          onStop={() => {
+            setSnoozeNotice(null);
+            adzanController.stopAdzan();
+          }}
+          onSnooze5Min={() => {
+            const pName = playback.prayerName;
+            adzanController.snooze5Minutes();
+            setShowFullAdzanOverlay(false);
+            setSnoozeNotice(`Adzan ${pName} dijeda 5 menit`);
+          }}
           onMinimize={() => setShowFullAdzanOverlay(false)}
           onOpenDoaAdzan={() => {
             setShowFullAdzanOverlay(false);

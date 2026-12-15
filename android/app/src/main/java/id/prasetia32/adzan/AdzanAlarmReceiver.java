@@ -30,6 +30,10 @@ public class AdzanAlarmReceiver extends BroadcastReceiver {
             AdzanForegroundService.EXTRA_STREAM_URL,
             intent.getStringExtra(AdzanForegroundService.EXTRA_STREAM_URL)
         );
+        serviceIntent.putExtra(
+            AdzanForegroundService.EXTRA_MODE,
+            intent.getStringExtra(AdzanForegroundService.EXTRA_MODE)
+        );
 
         ContextCompat.startForegroundService(context, serviceIntent);
     }

@@ -1,6 +1,13 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type MuadzinId = 'makkah' | 'madinah' | 'subuh_makkah';
+export type PrayerNotifMode = 'adzan_full' | 'notif_only' | 'off';
+
+export interface PrayerNotifSetting {
+  mode: PrayerNotifMode;
+  muadzinId: MuadzinId;
+  remindBeforeMin: 0 | 5 | 10 | 15;
+}
 
 export interface MuadzinOption {
   id: MuadzinId;
@@ -63,11 +70,18 @@ interface AdzanNativePlugin {
     prayerTime: string;
   }): Promise<{ started: boolean }>;
   stopAdzan(): Promise<{ stopped: boolean }>;
+  snooze5Minutes(options: {
+    prayerName: string;
+    prayerTime: string;
+    rawName: string;
+    streamUrl: string;
+  }): Promise<{ snoozed: boolean }>;
   schedulePrayerAlarms(options: {
     alarms: Array<{
       key: string;
       prayerName: string;
       triggerAtMs: number;
+      mode: PrayerNotifMode;
       muadzinId: string;
       rawName: string;
       streamUrl: string;
@@ -93,6 +107,7 @@ type Listener = (state: AdzanPlaybackState) => void;
 class FullAdzanController {
   private audio: HTMLAudioElement | null = null;
   private timer: number | null = null;
+  private snoozeTimer: number | null = null;
   private listeners = new Set<Listener>();
   private state: AdzanPlaybackState = {
     isPlaying: false,
@@ -204,6 +219,40 @@ class FullAdzanController {
     }, 1000);
   }
 
+  async snooze5Minutes() {
+    const { prayerName, prayerTime, muadzin } = this.state;
+    if (this.snoozeTimer !== null) {
+      window.clearTimeout(this.snoozeTimer);
+      this.snoozeTimer = null;
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await AdzanNative.snooze5Minutes({
+          prayerName,
+          prayerTime,
+          rawName: muadzin.rawName,
+          streamUrl: muadzin.fallbackStreamUrl,
+        });
+      } catch {
+        // fallback below
+      }
+    } else {
+      this.snoozeTimer = window.setTimeout(() => {
+        this.startFullAdzan(prayerName, prayerTime, muadzin.id);
+      }, 5 * 60 * 1000);
+    }
+
+    await this.stopAdzan();
+  }
+
+  cancelSnooze() {
+    if (this.snoozeTimer !== null) {
+      window.clearTimeout(this.snoozeTimer);
+      this.snoozeTimer = null;
+    }
+  }
+
   async stopAdzan() {
     if (this.timer !== null) {
       window.clearInterval(this.timer);
@@ -239,6 +288,7 @@ class FullAdzanController {
       key: string;
       prayerName: string;
       triggerAtMs: number;
+      mode: PrayerNotifMode;
       muadzinId: MuadzinId;
       prayerTime: string;
       remindBefore10m: boolean;

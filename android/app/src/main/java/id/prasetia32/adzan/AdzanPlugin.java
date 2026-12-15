@@ -115,6 +115,22 @@ public class AdzanPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void snooze5Minutes(PluginCall call) {
+        Context context = getContext();
+        Intent intent = new Intent(context, AdzanForegroundService.class);
+        intent.setAction(AdzanForegroundService.ACTION_SNOOZE_5M);
+        intent.putExtra(AdzanForegroundService.EXTRA_PRAYER_NAME, call.getString("prayerName", "Sholat"));
+        intent.putExtra(AdzanForegroundService.EXTRA_PRAYER_TIME, call.getString("prayerTime", ""));
+        intent.putExtra(AdzanForegroundService.EXTRA_RAW_NAME, call.getString("rawName", "adzan_makkah_full"));
+        intent.putExtra(AdzanForegroundService.EXTRA_STREAM_URL, call.getString("streamUrl", ""));
+        context.startService(intent);
+
+        JSObject ret = new JSObject();
+        ret.put("snoozed", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void schedulePrayerAlarms(PluginCall call) {
         JSArray alarms = call.getArray("alarms");
         if (alarms == null) {
@@ -135,15 +151,16 @@ public class AdzanPlugin extends Plugin {
         for (int i = 0; i < alarms.length(); i++) {
             try {
                 JSONObject item = alarms.getJSONObject(i);
-                long triggerAtMs = item.getLong("triggerAtMs");
-                if (triggerAtMs <= System.currentTimeMillis()) continue;
-
                 String key = item.optString("key", "p" + i);
+                String mode = item.optString("mode", "adzan_full");
+                long triggerAtMs = item.getLong("triggerAtMs");
+
                 Intent alarmIntent = new Intent(context, AdzanAlarmReceiver.class);
                 alarmIntent.putExtra(AdzanForegroundService.EXTRA_PRAYER_NAME, item.optString("prayerName", "Sholat"));
                 alarmIntent.putExtra(AdzanForegroundService.EXTRA_PRAYER_TIME, item.optString("prayerTime", ""));
                 alarmIntent.putExtra(AdzanForegroundService.EXTRA_RAW_NAME, item.optString("rawName", "adzan_makkah_full"));
                 alarmIntent.putExtra(AdzanForegroundService.EXTRA_STREAM_URL, item.optString("streamUrl", ""));
+                alarmIntent.putExtra(AdzanForegroundService.EXTRA_MODE, mode);
 
                 PendingIntent pi = PendingIntent.getBroadcast(
                     context,
@@ -151,6 +168,12 @@ public class AdzanPlugin extends Plugin {
                     alarmIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
+
+                // Cancel alarm cleanly if user disabled this prayer time
+                if ("off".equals(mode) || triggerAtMs <= System.currentTimeMillis()) {
+                    alarmManager.cancel(pi);
+                    continue;
+                }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
