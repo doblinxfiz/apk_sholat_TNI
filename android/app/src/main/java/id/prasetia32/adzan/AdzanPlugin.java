@@ -1,24 +1,89 @@
 package id.prasetia32.adzan;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.location.Location;
+import android.location.LocationManager;
 import android.os.Build;
 
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONObject;
 
-@CapacitorPlugin(name = "AdzanPlugin")
+@CapacitorPlugin(
+    name = "AdzanPlugin",
+    permissions = {
+        @Permission(
+            alias = "location",
+            strings = {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            }
+        )
+    }
+)
 public class AdzanPlugin extends Plugin {
+
+    @PluginMethod
+    public void getCurrentLocation(PluginCall call) {
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "locationPermsCallback");
+            return;
+        }
+        resolveLastKnownLocation(call);
+    }
+
+    @PermissionCallback
+    private void locationPermsCallback(PluginCall call) {
+        if (getPermissionState("location") == PermissionState.GRANTED) {
+            resolveLastKnownLocation(call);
+        } else {
+            call.reject("Izin lokasi GPS ditolak");
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void resolveLastKnownLocation(PluginCall call) {
+        Context context = getContext();
+        LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            call.reject("LocationManager tidak tersedia");
+            return;
+        }
+
+        Location best = null;
+        for (String provider : lm.getProviders(true)) {
+            Location l = lm.getLastKnownLocation(provider);
+            if (l == null) continue;
+            if (best == null || l.getAccuracy() < best.getAccuracy()) {
+                best = l;
+            }
+        }
+
+        if (best != null) {
+            JSObject ret = new JSObject();
+            ret.put("lat", best.getLatitude());
+            ret.put("lng", best.getLongitude());
+            ret.put("accuracy", best.getAccuracy());
+            call.resolve(ret);
+        } else {
+            call.reject("Sinyal GPS belum ditemukan, pastikan GPS aktif");
+        }
+    }
 
     @PluginMethod
     public void playFullAdzan(PluginCall call) {

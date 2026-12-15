@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Home, Clock, Compass, BookHeart, Volume2, Square, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Home, Clock, Compass, BookHeart, Volume2, Square, X, LocateFixed } from 'lucide-react';
 import {
   CalcMethodId,
   CityLocation,
@@ -7,6 +7,7 @@ import {
   PrayerKey,
   computeDailySchedule,
 } from './lib/prayer';
+import { detectRealtimeGPSLocation } from './lib/location';
 import {
   AdzanPlaybackState,
   MuadzinId,
@@ -39,6 +40,31 @@ export default function App() {
     return INDONESIAN_CITIES[0];
   });
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [gpsDetecting, setGpsDetecting] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  const handleDetectGPS = useCallback(async () => {
+    setGpsDetecting(true);
+    setGpsError(null);
+    try {
+      const detected = await detectRealtimeGPSLocation();
+      setCity(detected);
+      setCityModalOpen(false);
+    } catch {
+      setGpsError('Aktifkan GPS & izinkan lokasi, atau pilih kota manual di bawah.');
+    } finally {
+      setGpsDetecting(false);
+    }
+  }, []);
+
+  // Auto-detect real-time GPS location on app startup
+  useEffect(() => {
+    detectRealtimeGPSLocation()
+      .then((detected) => setCity(detected))
+      .catch(() => {
+        // Keep last saved or default city silently
+      });
+  }, []);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [now, setNow] = useState<Date>(() => new Date());
@@ -167,7 +193,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative mx-auto flex min-h-full w-full max-w-[430px] flex-col bg-[var(--bg-canvas)] pt-safe shadow-xl">
+    <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[480px] flex-col bg-[var(--bg-canvas)] pt-safe">
       {/* Transparent PRASETIA 32 Background Watermark across ALL screens */}
       <img
         src="./assets/logo-prasetia32-transparent.png"
@@ -208,11 +234,14 @@ export default function App() {
         {tab === 'home' && (
           <HomeScreen
             city={city}
+            now={now}
+            gpsDetecting={gpsDetecting}
             schedule={todaySchedule}
             isDark={isDark}
             onToggleDark={() => setIsDark((d) => !d)}
             onNavigate={(next) => setTab(next)}
             onOpenCityPicker={() => setCityModalOpen(true)}
+            onDetectGPS={handleDetectGPS}
             onTestFullAdzan={() =>
               startFullAdzanUI(
                 todaySchedule.nextPrayer.label,
@@ -297,7 +326,7 @@ export default function App() {
 
       {/* 4-Tab Bottom Navigation Bar */}
       {tab !== 'settings' && (
-        <nav className="pb-safe fixed bottom-0 left-1/2 z-30 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-around border-t border-[var(--border-card)] bg-[var(--bg-nav)]/95 px-2 pt-2 backdrop-blur-md">
+        <nav className="pb-safe fixed bottom-0 left-1/2 z-30 flex w-full max-w-[480px] -translate-x-1/2 items-center justify-around border-t border-[var(--border-card)] bg-[var(--bg-nav)]/95 px-2 pt-2 backdrop-blur-md">
           {[
             { id: 'home' as const, label: 'Beranda', icon: Home },
             { id: 'prayer' as const, label: 'Sholat', icon: Clock },
@@ -371,6 +400,21 @@ export default function App() {
                 <X className="h-4 w-4" />
               </button>
             </div>
+            <button
+              onClick={handleDetectGPS}
+              disabled={gpsDetecting}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-[14px] bg-[#3D523E] py-3 text-[13px] font-bold text-white shadow-xs active:scale-[0.99] disabled:opacity-70 dark:bg-[#F2C97D] dark:text-[#111612]"
+            >
+              <LocateFixed className={`h-4 w-4 ${gpsDetecting ? 'animate-spin' : ''}`} />
+              <span>
+                {gpsDetecting ? 'Mendeteksi Lokasi GPS...' : 'Deteksi Lokasi GPS Otomatis'}
+              </span>
+            </button>
+            {gpsError && (
+              <p className="mt-2 text-center text-[11px] font-medium text-[#B53334]">
+                {gpsError}
+              </p>
+            )}
             <div className="mt-3 flex flex-col gap-2">
               {INDONESIAN_CITIES.map((c) => {
                 const active = c.name === city.name;

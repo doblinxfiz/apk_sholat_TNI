@@ -2,6 +2,7 @@ import React from 'react';
 import { Square, Minimize2 } from 'lucide-react';
 import { AdzanPlaybackState, formatMMSS } from '../lib/adzanAudio';
 import { CityLocation, formatHijriID } from '../lib/prayer';
+import { getTimezoneLabel } from '../lib/location';
 
 interface FullAdzanScreenProps {
   playback: AdzanPlaybackState;
@@ -44,8 +45,8 @@ export const FullAdzanScreen: React.FC<FullAdzanScreenProps> = ({
           <h1 className="camo-title text-[34px] font-extrabold leading-tight text-white">
             Waktu {playback.prayerName}
           </h1>
-          <div className="camo-title text-[28px] font-extrabold text-[#F2C97D]">
-            {playback.prayerTime} WIB
+          <div className="camo-title text-[26px] font-extrabold text-[#F2C97D] sm:text-[28px]">
+            {playback.prayerTime} {getTimezoneLabel()}
           </div>
           <p className="camo-sub text-[12px] text-[#F0F5F0]">
             {city.name} • {formatHijriID(new Date())}

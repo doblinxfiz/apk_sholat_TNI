@@ -1,15 +1,19 @@
 import React from 'react';
-import { Bell, Compass, Moon, Sun, Clock, BookHeart, Sparkles } from 'lucide-react';
+import { Bell, Compass, Moon, Sun, Clock, BookHeart, Sparkles, LocateFixed } from 'lucide-react';
 import { CityLocation, DailySchedule, formatHijriID } from '../lib/prayer';
+import { formatHHMMSS, getTimezoneLabel } from '../lib/location';
 import { DOA_LIST } from '../data/doa';
 
 interface HomeScreenProps {
   city: CityLocation;
+  now: Date;
+  gpsDetecting: boolean;
   schedule: DailySchedule;
   isDark: boolean;
   onToggleDark: () => void;
   onNavigate: (tab: 'home' | 'prayer' | 'qibla' | 'doa' | 'settings') => void;
   onOpenCityPicker: () => void;
+  onDetectGPS: () => void;
   onTestFullAdzan: () => void;
   completedPrayers: Record<string, boolean>;
   dzikirDone: boolean;
@@ -18,11 +22,14 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   city,
+  now,
+  gpsDetecting,
   schedule,
   isDark,
   onToggleDark,
   onNavigate,
   onOpenCityPicker,
+  onDetectGPS,
   onTestFullAdzan,
   completedPrayers,
   dzikirDone,
@@ -32,23 +39,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const doneCount = wajib.filter((p) => completedPrayers[p.key]).length;
   const progressPct = Math.round(((doneCount + (dzikirDone ? 1 : 0)) / 6) * 100);
   const dailyDoa = isDark ? DOA_LIST[4] : DOA_LIST[7];
+  const tzLabel = getTimezoneLabel(now);
 
   return (
-    <div className="flex flex-col gap-3.5 px-5 pb-28 pt-2">
+    <div className="flex flex-col gap-3.5 px-4 pb-28 pt-2 sm:px-5">
       {/* Top Location & Theme/Bell Header */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={onOpenCityPicker}
-          className="text-left active:opacity-75"
-        >
-          <div className="flex items-center gap-1.5 text-[16px] font-bold text-[var(--text-primary)]">
-            <span>{city.name}, ID</span>
-            <span className="text-[11px] font-semibold text-[var(--olive-primary)]">▾</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={onOpenCityPicker}
+              className="flex min-w-0 items-center gap-1 text-left active:opacity-75"
+            >
+              <span className="truncate text-[15px] font-bold text-[var(--text-primary)] sm:text-[16px]">
+                {city.name}
+              </span>
+              <span className="shrink-0 text-[11px] font-semibold text-[var(--olive-primary)]">▾</span>
+            </button>
+            <button
+              onClick={onDetectGPS}
+              title="Deteksi GPS Real-Time"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--sage-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--olive-primary)] active:scale-95"
+            >
+              <LocateFixed className={`h-3 w-3 ${gpsDetecting ? 'animate-spin' : ''}`} />
+              <span>{gpsDetecting ? 'GPS...' : 'GPS'}</span>
+            </button>
           </div>
-          <p className="text-[12px] text-[var(--text-secondary)]">
-            {formatHijriID(new Date())}
+          <p className="truncate text-[11px] text-[var(--text-secondary)] sm:text-[12px]">
+            {formatHijriID(now)} • <strong className="font-semibold text-[var(--text-primary)]">{formatHHMMSS(now)} {tzLabel}</strong>
           </p>
-        </button>
+        </div>
 
         <div className="flex items-center gap-2">
           <button
@@ -89,22 +109,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
 
         {/* Frosted Dark Glass 5-Prayer Strip */}
-        <div className="mt-3.5 grid grid-cols-5 gap-1 rounded-[14px] border border-white/15 bg-[#0A120B]/70 p-1.5 backdrop-blur-xs">
+        <div className="mt-3.5 grid grid-cols-5 gap-1 rounded-[14px] border border-white/15 bg-[#0A120B]/70 p-1 backdrop-blur-xs">
           {wajib.map((p) => {
             const isNext = p.key === schedule.nextPrayer.key;
             return (
               <div
                 key={p.key}
-                className={`flex flex-col items-center rounded-[10px] py-1.5 text-center transition-colors ${
+                className={`flex min-w-0 flex-col items-center rounded-[10px] px-0.5 py-1.5 text-center transition-colors ${
                   isNext
                     ? 'bg-[#F2C97D] text-[#111612]'
                     : 'text-[#DCE5DC]'
                 }`}
               >
-                <span className={`text-[10px] ${isNext ? 'font-bold' : 'font-medium opacity-85'}`}>
+                <span className={`truncate text-[9px] sm:text-[10px] ${isNext ? 'font-bold' : 'font-medium opacity-85'}`}>
                   {p.label}
                 </span>
-                <span className={`text-[12px] ${isNext ? 'font-extrabold' : 'font-semibold text-white'}`}>
+                <span className={`text-[11px] tabular-nums sm:text-[12px] ${isNext ? 'font-extrabold' : 'font-semibold text-white'}`}>
                   {p.timeStr}
                 </span>
               </div>
