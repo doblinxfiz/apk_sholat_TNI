@@ -15,7 +15,7 @@ export const DoaScreen: React.FC<DoaScreenProps> = ({
   initialOpenId,
   onClearInitialOpen,
 }) => {
-  const [activeTab, setActiveTab] = useState<DoaCategory | 'Tersimpan'>('Harian');
+  const [activeTab, setActiveTab] = useState<'Semua' | DoaCategory | 'Tersimpan'>('Semua');
   const [query, setQuery] = useState('');
   const [activeDoa, setActiveDoa] = useState<DoaItem | null>(() => {
     if (!initialOpenId) return null;
@@ -25,7 +25,11 @@ export const DoaScreen: React.FC<DoaScreenProps> = ({
   const filtered = useMemo(() => {
     return DOA_LIST.filter((d) => {
       if (activeTab === 'Tersimpan' && !savedIds.includes(d.id)) return false;
-      if (activeTab !== 'Tersimpan' && activeTab !== 'Harian' && d.category !== activeTab) {
+      if (
+        activeTab !== 'Semua' &&
+        activeTab !== 'Tersimpan' &&
+        d.category !== activeTab
+      ) {
         return false;
       }
       if (!query.trim()) return true;
@@ -33,7 +37,8 @@ export const DoaScreen: React.FC<DoaScreenProps> = ({
       return (
         d.title.toLowerCase().includes(q) ||
         d.translation.toLowerCase().includes(q) ||
-        d.subtitle.toLowerCase().includes(q)
+        d.subtitle.toLowerCase().includes(q) ||
+        d.latin.toLowerCase().includes(q)
       );
     });
   }, [activeTab, query, savedIds]);
@@ -57,7 +62,7 @@ export const DoaScreen: React.FC<DoaScreenProps> = ({
         </div>
         <button
           onClick={() =>
-            setActiveTab((prev) => (prev === 'Tersimpan' ? 'Harian' : 'Tersimpan'))
+            setActiveTab((prev) => (prev === 'Tersimpan' ? 'Semua' : 'Tersimpan'))
           }
           className="rounded-full bg-[var(--sage-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--olive-primary)] active:scale-95"
         >
@@ -99,20 +104,20 @@ export const DoaScreen: React.FC<DoaScreenProps> = ({
       </div>
 
       {/* Segmented Category Tabs */}
-      <div className="grid grid-cols-3 gap-1 rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-card)] p-1 backdrop-blur-xs">
-        {(['Harian', 'Sholat', 'Pagi & Petang'] as DoaCategory[]).map((tab) => {
+      <div className="grid grid-cols-4 gap-1 rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-card)] p-1 backdrop-blur-xs">
+        {(['Semua', 'Harian', 'Sholat', 'Pagi & Petang'] as const).map((tab) => {
           const active = activeTab === tab;
           return (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`rounded-[12px] py-2 text-[12px] font-bold transition-colors ${
+              className={`rounded-[12px] px-1 py-2 text-[11px] font-bold transition-colors ${
                 active
                   ? 'bg-[#3D523E] text-white dark:bg-[#F2C97D] dark:text-[#111612]'
                   : 'text-[var(--text-secondary)]'
               }`}
             >
-              {tab}
+              {tab === 'Pagi & Petang' ? 'Dzikir' : tab}
             </button>
           );
         })}
