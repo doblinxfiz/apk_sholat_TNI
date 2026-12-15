@@ -14,7 +14,7 @@ interface HomeScreenProps {
   onNavigate: (tab: 'home' | 'prayer' | 'qibla' | 'doa' | 'settings') => void;
   onOpenCityPicker: () => void;
   onDetectGPS: () => void;
-  onTestFullAdzan: () => void;
+  onOpenDoaById: (id: string) => void;
   completedPrayers: Record<string, boolean>;
   dzikirDone: boolean;
   onToggleDzikir: () => void;
@@ -30,7 +30,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onNavigate,
   onOpenCityPicker,
   onDetectGPS,
-  onTestFullAdzan,
+  onOpenDoaById,
   completedPrayers,
   dzikirDone,
   onToggleDzikir,
@@ -38,7 +38,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const wajib = schedule.items.filter((i) => i.isWajib);
   const doneCount = wajib.filter((p) => completedPrayers[p.key]).length;
   const progressPct = Math.round(((doneCount + (dzikirDone ? 1 : 0)) / 6) * 100);
-  const dailyDoa = isDark ? DOA_LIST[4] : DOA_LIST[7];
+  const dailyDoa =
+    DOA_LIST.find((d) => d.id === (isDark ? 'doa-tidur' : 'doa-dunia-akhirat')) ||
+    DOA_LIST[0];
   const tzLabel = getTimezoneLabel(now);
 
   return (
@@ -180,16 +182,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </p>
         <div className="mt-3 flex items-center gap-2">
           <button
-            onClick={() => onNavigate('doa')}
+            onClick={() => onOpenDoaById(dailyDoa.id)}
             className="rounded-full bg-[var(--sage-soft)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--olive-primary)] active:opacity-80"
           >
             Baca Lengkap
           </button>
           <button
-            onClick={onTestFullAdzan}
+            onClick={() => onNavigate('doa')}
             className="rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] active:opacity-80"
           >
-            ▶ Tes Adzan Full
+            Lihat 50 Doa ›
           </button>
         </div>
       </div>

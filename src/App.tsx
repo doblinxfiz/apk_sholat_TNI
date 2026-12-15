@@ -299,12 +299,10 @@ export default function App() {
             onNavigate={(next) => setTab(next)}
             onOpenCityPicker={() => setCityModalOpen(true)}
             onDetectGPS={handleDetectGPS}
-            onTestFullAdzan={() =>
-              startFullAdzanUI(
-                todaySchedule.nextPrayer.label,
-                todaySchedule.nextPrayer.timeStr
-              )
-            }
+            onOpenDoaById={(id) => {
+              setInitialDoaOpenId(id);
+              setTab('doa');
+            }}
             completedPrayers={completedPrayers}
             dzikirDone={dzikirDone}
             onToggleDzikir={() => setDzikirDone((v) => !v)}
