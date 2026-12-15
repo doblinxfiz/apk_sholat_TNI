@@ -1,8 +1,67 @@
-import React from 'react';
-import { Bell, Compass, Moon, Sun, Clock, BookHeart, Sparkles, LocateFixed } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bell, Compass, Moon, Sun, Clock, BookHeart, Sparkles, LocateFixed, Shuffle } from 'lucide-react';
 import { CityLocation, DailySchedule, formatHijriID } from '../lib/prayer';
 import { formatHHMMSS, getTimezoneLabel } from '../lib/location';
-import { DOA_LIST } from '../data/doa';
+import { DOA_LIST, DoaItem } from '../data/doa';
+
+const MORNING_DOA_IDS = [
+  'doa-rezeki',
+  'doa-mulai-tugas',
+  'dzikir-pagi-1',
+  'dzikir-pagi-2',
+  'dzikir-kesehatan',
+  'doa-dhuha',
+  'doa-rumah',
+  'doa-kendaraan',
+  'doa-dimudahkan-urusan',
+];
+
+const DAY_DOA_IDS = [
+  'doa-dunia-akhirat',
+  'doa-selamat',
+  'doa-orang-tua',
+  'doa-lapang-dada',
+  'doa-dimudahkan-urusan',
+  'doa-istiqamah',
+  'doa-keluarga-sakinah',
+  'shalawat-nabi',
+  'doa-nabi-yunus',
+];
+
+const NIGHT_DOA_IDS = [
+  'doa-tidur',
+  'ayat-kursi',
+  'dzikir-pagi-1',
+  'dzikir-pagi-2',
+  'doa-tahajud',
+  'doa-husnul-khatimah',
+  'doa-kafaratul-majelis',
+  'doa-dunia-akhirat',
+];
+
+function getTimeDoaPool(hour: number): { heading: string; pool: DoaItem[] } {
+  const ids =
+    hour >= 4 && hour < 11
+      ? MORNING_DOA_IDS
+      : hour >= 11 && hour < 18
+        ? DAY_DOA_IDS
+        : NIGHT_DOA_IDS;
+  const heading =
+    hour >= 4 && hour < 11
+      ? 'DOA PAGI INI'
+      : hour >= 11 && hour < 18
+        ? 'DOA HARI INI'
+        : 'DOA MALAM INI';
+  const pool = DOA_LIST.filter((d) => ids.includes(d.id));
+  return { heading, pool: pool.length > 0 ? pool : DOA_LIST };
+}
+
+function pickRandomDoa(hour: number, excludeId?: string): DoaItem {
+  const { pool } = getTimeDoaPool(hour);
+  const candidates = excludeId ? pool.filter((d) => d.id !== excludeId) : pool;
+  const src = candidates.length > 0 ? candidates : pool;
+  return src[Math.floor(Math.random() * src.length)];
+}
 
 interface HomeScreenProps {
   city: CityLocation;
@@ -38,9 +97,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const wajib = schedule.items.filter((i) => i.isWajib);
   const doneCount = wajib.filter((p) => completedPrayers[p.key]).length;
   const progressPct = Math.round(((doneCount + (dzikirDone ? 1 : 0)) / 6) * 100);
-  const dailyDoa =
-    DOA_LIST.find((d) => d.id === (isDark ? 'doa-tidur' : 'doa-dunia-akhirat')) ||
-    DOA_LIST[0];
+  const currentHour = now.getHours();
+  const { heading: doaHeading } = getTimeDoaPool(currentHour);
+  const [dailyDoa, setDailyDoa] = useState<DoaItem>(() =>
+    pickRandomDoa(new Date().getHours())
+  );
   const tzLabel = getTimezoneLabel(now);
 
   return (
@@ -167,31 +228,49 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })}
       </div>
 
-      {/* Daily Doa Card */}
+      {/* Daily Contextual Random Doa Card with Arabic */}
       <div className="rounded-[20px] border border-[var(--border-card)] bg-[var(--bg-card)] p-4 backdrop-blur-xs">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold tracking-[0.07em] text-[var(--olive-primary)]">
-            {isDark ? 'DOA MALAM INI' : 'DOA HARI INI'}
+        <div className="flex items-center justify-between gap-2">
+          <span className="shrink-0 text-[11px] font-bold tracking-[0.07em] text-[var(--olive-primary)]">
+            {doaHeading}
           </span>
-          <span className="text-[11px] font-semibold text-[var(--gold-deep)]">
+          <span className="truncate text-right text-[11px] font-semibold text-[var(--gold-deep)]">
             {dailyDoa.title}
           </span>
         </div>
-        <p className="mt-2 text-[14px] font-semibold leading-relaxed text-[var(--text-primary)]">
+        <div className="mt-2.5 rounded-[12px] border border-[var(--border-card)]/70 bg-[var(--sage-soft)]/45 px-3 py-2.5 text-right">
+          <p
+            dir="rtl"
+            className="font-arabic text-[20px] leading-[1.95] text-[var(--text-primary)]"
+          >
+            {dailyDoa.arabic}
+          </p>
+        </div>
+        <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-[var(--text-primary)]">
           “{dailyDoa.translation}”
         </p>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onOpenDoaById(dailyDoa.id)}
+              className="rounded-full bg-[var(--sage-soft)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--olive-primary)] active:opacity-80"
+            >
+              Baca Lengkap
+            </button>
+            <button
+              onClick={() => onNavigate('doa')}
+              className="rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] active:opacity-80"
+            >
+              50 Doa ›
+            </button>
+          </div>
           <button
-            onClick={() => onOpenDoaById(dailyDoa.id)}
-            className="rounded-full bg-[var(--sage-soft)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--olive-primary)] active:opacity-80"
+            onClick={() => setDailyDoa((prev) => pickRandomDoa(currentHour, prev.id))}
+            aria-label="Acak doa lain"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] active:scale-95"
           >
-            Baca Lengkap
-          </button>
-          <button
-            onClick={() => onNavigate('doa')}
-            className="rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] active:opacity-80"
-          >
-            Lihat 50 Doa ›
+            <Shuffle className="h-3 w-3" />
+            <span>Acak</span>
           </button>
         </div>
       </div>
