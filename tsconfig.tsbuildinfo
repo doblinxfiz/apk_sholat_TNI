@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/earthqiblaglobe.tsx","./src/data/doa.ts","./src/lib/adzanaudio.ts","./src/lib/prayer.ts","./src/screens/doascreen.tsx","./src/screens/fulladzanscreen.tsx","./src/screens/homescreen.tsx","./src/screens/prayerscreen.tsx","./src/screens/qiblascreen.tsx","./src/screens/settingsscreen.tsx"],"version":"5.9.3"}

@@ -1,0 +1,207 @@
+import React from 'react';
+import { Bell, Compass, Moon, Sun, Clock, BookHeart, Sparkles } from 'lucide-react';
+import { CityLocation, DailySchedule, formatHijriID } from '../lib/prayer';
+import { DOA_LIST } from '../data/doa';
+
+interface HomeScreenProps {
+  city: CityLocation;
+  schedule: DailySchedule;
+  isDark: boolean;
+  onToggleDark: () => void;
+  onNavigate: (tab: 'home' | 'prayer' | 'qibla' | 'doa' | 'settings') => void;
+  onOpenCityPicker: () => void;
+  onTestFullAdzan: () => void;
+  completedPrayers: Record<string, boolean>;
+  dzikirDone: boolean;
+  onToggleDzikir: () => void;
+}
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({
+  city,
+  schedule,
+  isDark,
+  onToggleDark,
+  onNavigate,
+  onOpenCityPicker,
+  onTestFullAdzan,
+  completedPrayers,
+  dzikirDone,
+  onToggleDzikir,
+}) => {
+  const wajib = schedule.items.filter((i) => i.isWajib);
+  const doneCount = wajib.filter((p) => completedPrayers[p.key]).length;
+  const progressPct = Math.round(((doneCount + (dzikirDone ? 1 : 0)) / 6) * 100);
+  const dailyDoa = isDark ? DOA_LIST[4] : DOA_LIST[7];
+
+  return (
+    <div className="flex flex-col gap-3.5 px-5 pb-28 pt-2">
+      {/* Top Location & Theme/Bell Header */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onOpenCityPicker}
+          className="text-left active:opacity-75"
+        >
+          <div className="flex items-center gap-1.5 text-[16px] font-bold text-[var(--text-primary)]">
+            <span>{city.name}, ID</span>
+            <span className="text-[11px] font-semibold text-[var(--olive-primary)]">▾</span>
+          </div>
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            {formatHijriID(new Date())}
+          </p>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onToggleDark}
+            aria-label="Ganti Tema"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--olive-primary)] shadow-xs active:scale-95"
+          >
+            {isDark ? <Sun className="h-4 w-4 text-[#F2C97D]" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <button
+            onClick={() => onNavigate('settings')}
+            aria-label="Pengaturan Adzan"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--olive-primary)] shadow-xs active:scale-95"
+          >
+            <Bell className="h-4 w-4 text-[#C89B3C] dark:text-[#F2C97D]" />
+          </button>
+        </div>
+      </div>
+
+      {/* Hero Prayer Card with Authentic Loreng Sage Green TNI AD */}
+      <div className="camo-banner rounded-[24px] border border-[#6D8269]/40 p-4 shadow-[0_12px_26px_rgba(14,22,15,0.28)]">
+        <div className="flex items-center justify-between">
+          <span className="rounded-full border border-[#F2C97D]/45 bg-[#0B130D]/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.09em] text-[#FFE099]">
+            SHOLAT BERIKUTNYA
+          </span>
+          <span className="camo-sub text-[12px] font-medium text-[#F0F5F0]">
+            Dalam {schedule.countdownText}
+          </span>
+        </div>
+
+        <div className="mt-3 flex items-baseline justify-between">
+          <h1 className="camo-title text-[32px] font-extrabold leading-none text-white">
+            {schedule.nextPrayer.label}
+          </h1>
+          <span className="camo-title text-[32px] font-extrabold leading-none text-[#F2C97D]">
+            {schedule.nextPrayer.timeStr}
+          </span>
+        </div>
+
+        {/* Frosted Dark Glass 5-Prayer Strip */}
+        <div className="mt-3.5 grid grid-cols-5 gap-1 rounded-[14px] border border-white/15 bg-[#0A120B]/70 p-1.5 backdrop-blur-xs">
+          {wajib.map((p) => {
+            const isNext = p.key === schedule.nextPrayer.key;
+            return (
+              <div
+                key={p.key}
+                className={`flex flex-col items-center rounded-[10px] py-1.5 text-center transition-colors ${
+                  isNext
+                    ? 'bg-[#F2C97D] text-[#111612]'
+                    : 'text-[#DCE5DC]'
+                }`}
+              >
+                <span className={`text-[10px] ${isNext ? 'font-bold' : 'font-medium opacity-85'}`}>
+                  {p.label}
+                </span>
+                <span className={`text-[12px] ${isNext ? 'font-extrabold' : 'font-semibold text-white'}`}>
+                  {p.timeStr}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 4 Quick Action Shortcuts */}
+      <div className="grid grid-cols-4 gap-2.5">
+        {[
+          { label: 'Jadwal', icon: Clock, tab: 'prayer' as const, gold: false },
+          { label: 'Kiblat', icon: Compass, tab: 'qibla' as const, gold: true },
+          { label: 'Tasbih', icon: Sparkles, tab: 'qibla' as const, gold: false },
+          { label: 'Doa Harian', icon: BookHeart, tab: 'doa' as const, gold: true },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.label}
+              onClick={() => onNavigate(item.tab)}
+              className="flex flex-col items-center gap-2 rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-card)] px-2 py-3 backdrop-blur-xs active:scale-95"
+            >
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-[14px] ${
+                  item.gold
+                    ? 'bg-[#FBF3E1] text-[#B88628] dark:bg-[#2C2618] dark:text-[#F2C97D]'
+                    : 'bg-[var(--sage-soft)] text-[var(--olive-primary)]'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+              </div>
+              <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Daily Doa Card */}
+      <div className="rounded-[20px] border border-[var(--border-card)] bg-[var(--bg-card)] p-4 backdrop-blur-xs">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold tracking-[0.07em] text-[var(--olive-primary)]">
+            {isDark ? 'DOA MALAM INI' : 'DOA HARI INI'}
+          </span>
+          <span className="text-[11px] font-semibold text-[var(--gold-deep)]">
+            {dailyDoa.title}
+          </span>
+        </div>
+        <p className="mt-2 text-[14px] font-semibold leading-relaxed text-[var(--text-primary)]">
+          “{dailyDoa.translation}”
+        </p>
+        <div className="mt-3 flex items-center gap-2">
+          <button
+            onClick={() => onNavigate('doa')}
+            className="rounded-full bg-[var(--sage-soft)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--olive-primary)] active:opacity-80"
+          >
+            Baca Lengkap
+          </button>
+          <button
+            onClick={onTestFullAdzan}
+            className="rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] active:opacity-80"
+          >
+            ▶ Tes Adzan Full
+          </button>
+        </div>
+      </div>
+
+      {/* Daily Ibadah Tracker Card */}
+      <div className="rounded-[20px] border border-[var(--border-card)] bg-[var(--bg-card)] p-4 backdrop-blur-xs">
+        <div className="flex items-center justify-between">
+          <span className="text-[14px] font-bold text-[var(--text-primary)]">
+            Target Ibadah Hari Ini
+          </span>
+          <span className="text-[13px] font-bold text-[var(--olive-deep)]">
+            {progressPct}%
+          </span>
+        </div>
+        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[var(--sage-soft)]">
+          <div
+            className="h-full rounded-full bg-[#4A634B] transition-all duration-300 dark:bg-[#8FB08A]"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        <div className="mt-2.5 flex items-center justify-between text-[12px]">
+          <span className="text-[var(--text-secondary)]">
+            ✓ {doneCount} / 5 Sholat wajib selesai
+          </span>
+          <button
+            onClick={onToggleDzikir}
+            className="font-semibold text-[var(--gold-deep)] active:opacity-75"
+          >
+            {dzikirDone ? 'Dzikir Pagi ✓' : '+ Tandai Dzikir'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
