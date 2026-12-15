@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Taqwa Prajurit</string>
-    <string name="title_activity_main">Taqwa Prajurit</string>
+    <string name="app_name">PRAJURIT TAQWA</string>
+    <string name="title_activity_main">PRAJURIT TAQWA</string>
     <string name="package_name">id.prasetia32.adzan</string>
     <string name="custom_url_scheme">id.prasetia32.adzan</string>
 </resources>

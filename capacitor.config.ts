@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'id.prasetia32.adzan',
-  appName: 'Prasetia 32 Adzan',
+  appName: 'PRAJURIT TAQWA',
   webDir: 'dist',
   android: {
     backgroundColor: '#111612',
