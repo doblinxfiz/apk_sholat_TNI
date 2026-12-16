@@ -126,13 +126,14 @@ public class AdzanForegroundService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-            }
+            Intent showIntent = new Intent(this, MainActivity.class);
+            PendingIntent showPi = PendingIntent.getActivity(
+                this,
+                3298,
+                showIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            alarmManager.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMs, showPi), pi);
         }
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -190,12 +191,16 @@ public class AdzanForegroundService extends Service {
     }
 
     private Notification buildPopupNotification(String prayerName, String prayerTime, String rawName, String streamUrl) {
-        Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent openPending = PendingIntent.getActivity(
+        Intent popupIntent = new Intent(this, AdzanPopupActivity.class);
+        popupIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        popupIntent.putExtra(EXTRA_PRAYER_NAME, prayerName);
+        popupIntent.putExtra(EXTRA_PRAYER_TIME, prayerTime);
+        popupIntent.putExtra(EXTRA_RAW_NAME, rawName);
+        popupIntent.putExtra(EXTRA_STREAM_URL, streamUrl);
+        PendingIntent fullScreenPending = PendingIntent.getActivity(
             this,
             0,
-            openIntent,
+            popupIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
@@ -234,8 +239,8 @@ public class AdzanForegroundService extends Service {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
-            .setFullScreenIntent(openPending, true)
-            .setContentIntent(openPending)
+            .setFullScreenIntent(fullScreenPending, true)
+            .setContentIntent(fullScreenPending)
             .addAction(android.R.drawable.ic_media_pause, "Hentikan", stopPending)
             .addAction(android.R.drawable.ic_lock_idle_alarm, "Jeda 5 Menit", snoozePending)
             .build();

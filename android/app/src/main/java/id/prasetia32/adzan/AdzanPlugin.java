@@ -6,9 +6,13 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.location.Location;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 
 import androidx.core.content.ContextCompat;
 
@@ -33,10 +37,68 @@ import org.json.JSONObject;
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION
             }
+        ),
+        @Permission(
+            alias = "notifications",
+            strings = {
+                Manifest.permission.POST_NOTIFICATIONS
+            }
         )
     }
 )
 public class AdzanPlugin extends Plugin {
+
+    public static final String PREFS_NAME = "prasetia32_adzan_prefs";
+    public static final String KEY_SAVED_ALARMS = "saved_alarms_json";
+
+    @PluginMethod
+    public void requestNotificationPermissions(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "notifPermsCallback");
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("granted", true);
+        call.resolve(ret);
+    }
+
+    @PermissionCallback
+    private void notifPermsCallback(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openBatteryOptimizationSettings(PluginCall call) {
+        Context context = getContext();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(context.getPackageName())) {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(Uri.parse("package:" + context.getPackageName()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                    JSObject ret = new JSObject();
+                    ret.put("opened", true);
+                    call.resolve(ret);
+                    return;
+                }
+            }
+            // Also open App Notification settings if battery optimization already ignored
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Tidak dapat membuka pengaturan sistem");
+        }
+    }
 
     @PluginMethod
     public void getCurrentLocation(PluginCall call) {
@@ -141,6 +203,10 @@ public class AdzanPlugin extends Plugin {
         }
 
         Context context = getContext();
+        // Persist alarms for AdzanBootReceiver after device restart
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putString(KEY_SAVED_ALARMS, alarms.toString()).apply();
+
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) {
             call.reject("AlarmManager unavailable");
@@ -169,19 +235,21 @@ public class AdzanPlugin extends Plugin {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
 
-                // Cancel alarm cleanly if user disabled this prayer time
+                // Cancel alarm cleanly if user disabled this prayer time or time passed
                 if ("off".equals(mode) || triggerAtMs <= System.currentTimeMillis()) {
                     alarmManager.cancel(pi);
                     continue;
                 }
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                } else {
-                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-                }
+                // setAlarmClock is immune to Android Doze Mode & fires at the exact real-time second!
+                Intent showIntent = new Intent(context, MainActivity.class);
+                PendingIntent showPi = PendingIntent.getActivity(
+                    context,
+                    Math.abs(key.hashCode()) + 10000,
+                    showIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                alarmManager.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMs, showPi), pi);
                 count++;
             } catch (Exception ignored) {
             }

@@ -58,8 +58,9 @@ export default function App() {
     }
   }, []);
 
-  // Auto-detect real-time GPS location on app startup
+  // Auto-request Android 13+ notification permission & detect real-time GPS on app startup
   useEffect(() => {
+    adzanController.requestNotificationPermissions();
     detectRealtimeGPSLocation()
       .then((detected) => setCity(detected))
       .catch(() => {
@@ -185,24 +186,58 @@ export default function App() {
     [city, selectedDate, calcMethod, offsetMinutes, now]
   );
 
-  // Sync Native Android Exact Alarms whenever schedule or per-prayer settings change
+  // Sync Native Android Exact AlarmClock for 3 FULL DAYS AHEAD (today + 2 days)
+  // so adzan fires in real-time even when the app is closed or screen is locked!
   useEffect(() => {
-    const allAlarms = todaySchedule.items.map((i) => {
-      const cfg = prayerSettings[i.key];
-      return {
-        key: i.key,
-        prayerName: i.label,
-        triggerAtMs: i.time.getTime(),
-        mode: cfg?.mode ?? (i.isWajib ? 'adzan_full' : 'off'),
-        muadzinId:
-          cfg?.muadzinId ??
-          (i.key === 'subuh' ? ('subuh_makkah' as MuadzinId) : muadzinId),
-        prayerTime: i.timeStr,
-        remindBefore10m: (cfg?.remindBeforeMin ?? 0) > 0 || remindBefore10m,
-      };
-    });
-    adzanController.syncNativeAlarms(allAlarms);
-  }, [todaySchedule.items.length, city, muadzinId, prayerSettings, remindBefore10m, calcMethod, offsetMinutes]);
+    const baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const multiDayAlarms: Array<{
+      key: string;
+      prayerName: string;
+      triggerAtMs: number;
+      mode: PrayerNotifSetting['mode'];
+      muadzinId: MuadzinId;
+      prayerTime: string;
+      remindBefore10m: boolean;
+    }> = [];
+
+    for (let dayOffset = 0; dayOffset < 3; dayOffset++) {
+      const d = new Date(baseDate);
+      d.setDate(d.getDate() + dayOffset);
+      const daySched = computeDailySchedule(
+        city.lat,
+        city.lng,
+        d,
+        calcMethod,
+        offsetMinutes,
+        now
+      );
+      for (const i of daySched.items) {
+        const cfg = prayerSettings[i.key];
+        const mode = cfg?.mode ?? (i.isWajib ? 'adzan_full' : 'off');
+        multiDayAlarms.push({
+          key: `d${dayOffset}_${i.key}`,
+          prayerName: i.label,
+          triggerAtMs: i.time.getTime(),
+          mode,
+          muadzinId:
+            cfg?.muadzinId ??
+            (i.key === 'subuh' ? ('subuh_makkah' as MuadzinId) : muadzinId),
+          prayerTime: i.timeStr,
+          remindBefore10m: (cfg?.remindBeforeMin ?? 0) > 0 || remindBefore10m,
+        });
+      }
+    }
+
+    adzanController.syncNativeAlarms(multiDayAlarms);
+  }, [
+    now.getDate(),
+    city,
+    muadzinId,
+    prayerSettings,
+    remindBefore10m,
+    calcMethod,
+    offsetMinutes,
+  ]);
 
   // Trigger Full Adzan when foreground clock hits exact prayer minute (respects per-prayer setting!)
   useEffect(() => {

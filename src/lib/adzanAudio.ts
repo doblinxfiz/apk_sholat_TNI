@@ -62,6 +62,8 @@ export const MUADZIN_OPTIONS: MuadzinOption[] = [
 ];
 
 interface AdzanNativePlugin {
+  requestNotificationPermissions(): Promise<{ granted: boolean }>;
+  openBatteryOptimizationSettings(): Promise<{ opened: boolean }>;
   playFullAdzan(options: {
     prayerName: string;
     muadzinId: string;
@@ -281,6 +283,25 @@ class FullAdzanController {
       currentSec: 0,
     };
     this.emit();
+  }
+
+  async requestNotificationPermissions(): Promise<boolean> {
+    if (!Capacitor.isNativePlatform()) return true;
+    try {
+      const res = await AdzanNative.requestNotificationPermissions();
+      return !!res.granted;
+    } catch {
+      return false;
+    }
+  }
+
+  async openBatteryOptimizationSettings(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await AdzanNative.openBatteryOptimizationSettings();
+    } catch {
+      // ignore
+    }
   }
 
   async syncNativeAlarms(

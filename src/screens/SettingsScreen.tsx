@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronLeft, Play, Square } from 'lucide-react';
 import { CalcMethodId } from '../lib/prayer';
-import { MUADZIN_OPTIONS, MuadzinId } from '../lib/adzanAudio';
+import { MUADZIN_OPTIONS, MuadzinId, adzanController } from '../lib/adzanAudio';
 
 interface SettingsScreenProps {
   muadzinId: MuadzinId;
@@ -244,6 +244,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </button>
         </div>
       </div>
+
+      <button
+        onClick={() => {
+          adzanController.requestNotificationPermissions();
+          adzanController.openBatteryOptimizationSettings();
+        }}
+        className="w-full rounded-[14px] border border-[#D9A74A]/65 bg-[var(--sage-soft)] py-3 text-[13px] font-bold text-[var(--olive-deep)] active:scale-[0.99]"
+      >
+        ⚡ Aktifkan Izin Popup &amp; Bebas Hemat Baterai Android
+      </button>
 
       <button
         onClick={onBack}
